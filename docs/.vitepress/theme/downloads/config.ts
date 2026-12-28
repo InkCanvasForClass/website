@@ -2,20 +2,29 @@
  * 下载中心：全局配置与更新通道定义
  * -------------------------------------------------------------
  * 更新通道说明：
- *  Beta   (beta)   ：beta 仓库 community-beta 的 release，包含 pre-release
- *  Preview(preview)：beta 仓库 community-beta 的 release，不含 pre-release
- *  正式版 (stable) ：主仓库 community 的 release，不含 pre-release
+ *  Beta   (beta)   ：community-release 的测试版本，并兼容 community-beta 历史版本
+ *  Preview(preview)：community-release 中标记为 preview 的预览版
+ *  正式版 (stable) ：community-release 的正式版，并兼容 community 迁移桥版本
  *  Nightly(nightly)：dotnet-desktop 工作流 net10 分支的最新构建产物
  *
- * 注：community-beta 仓库只发布绿色版(zip)，因此 Preview / Beta 通道的
- *     安装版(exe) 会按相同 tag 回源到主仓库 community 获取。
+ * 注：community-beta 仓库只发布绿色版(zip)，因此其安装版(exe)
+ *     会按相同 tag 回源到主仓库 community 获取。
  */
 
 export interface Repo {
   key: string
   name: string
   url: string
-  mirrorPath: string
+  mirrorPath?: string
+}
+
+export type ReleaseSourceMode = 'all' | 'stable' | 'preview'
+
+export interface ReleaseSource {
+  repo: Repo
+  include: ReleaseSourceMode
+  /** 该仓库无 exe，安装版按 tag 回源到此仓库 */
+  installerFallbackRepo?: Repo
 }
 
 export interface NightlyProxy {
@@ -44,9 +53,7 @@ export interface Channel {
   icon: string
   recommended?: boolean
   repo: Repo
-  includePrerelease?: boolean
-  /** 该仓库无 exe，安装版按 tag 回源到此仓库 */
-  installerFallbackRepo?: Repo
+  sources?: ReleaseSource[]
   desc: string
   descEn: string
 }
@@ -63,6 +70,11 @@ export const REPOS: Record<string, Repo> = {
     name: 'InkCanvasForClass/community-beta',
     url: 'https://github.com/InkCanvasForClass/community-beta',
     mirrorPath: '/d/Ningbo-S3/shared/jiangling/community-beta'
+  },
+  communityRelease: {
+    key: 'communityRelease',
+    name: 'InkCanvasForClass/community-release',
+    url: 'https://github.com/InkCanvasForClass/community-release'
   }
 }
 
@@ -136,12 +148,18 @@ export const CHANNELS: Record<string, Channel> = {
     shortLabelEn: 'Beta',
     icon: 'fa-solid fa-flask',
     recommended: true,
-    repo: REPOS.communityBeta,
-    includePrerelease: true,
-    installerFallbackRepo: REPOS.community,
-    desc: '来自 <b>community-beta</b> 仓库的全部发布（<b>包含</b> pre-release）。更新最快、修复最及时，是目前<b>最推荐</b>的日常使用版本。',
+    repo: REPOS.communityRelease,
+    sources: [
+      { repo: REPOS.communityRelease, include: 'all' },
+      {
+        repo: REPOS.communityBeta,
+        include: 'all',
+        installerFallbackRepo: REPOS.community
+      }
+    ],
+    desc: '优先显示 <b>community-release</b> 的测试与预发布构建，并保留 <b>community-beta</b> 历史版本。更新最快、修复最及时，是目前<b>最推荐</b>的日常使用版本。',
     descEn:
-      'All releases from the <b>community-beta</b> repository (<b>including</b> pre-releases). Fastest updates and fixes &mdash; the <b>recommended</b> build for daily use.'
+      'Testing and pre-release builds from <b>community-release</b>, plus historical releases from <b>community-beta</b>. Fastest updates and fixes &mdash; the <b>recommended</b> build for daily use.'
   },
   preview: {
     key: 'preview',
@@ -151,12 +169,13 @@ export const CHANNELS: Record<string, Channel> = {
     shortLabel: 'Preview',
     shortLabelEn: 'Preview',
     icon: 'fa-solid fa-wand-magic-sparkles',
-    repo: REPOS.communityBeta,
-    includePrerelease: false,
-    installerFallbackRepo: REPOS.community,
-    desc: '来自 <b>community-beta</b> 仓库的正式发布（<b>不含</b> pre-release）。相比 Beta 更为收敛，适合想尝鲜又偏好稳定的用户。',
+    repo: REPOS.communityRelease,
+    sources: [
+      { repo: REPOS.communityRelease, include: 'preview' }
+    ],
+    desc: '显示 <b>community-release</b> 中标记为 Preview 的预览版本。适合想提前验证改动、又能接受偶发问题的用户。',
     descEn:
-      'Stable releases from the <b>community-beta</b> repository (<b>excluding</b> pre-releases). More conservative than Beta &mdash; for users who want new features but prefer stability.'
+      'Preview-channel builds from <b>community-release</b>, for users who want to test upcoming changes before wider rollout.'
   },
   stable: {
     key: 'stable',
@@ -166,11 +185,14 @@ export const CHANNELS: Record<string, Channel> = {
     shortLabel: '正式版',
     shortLabelEn: 'Stable',
     icon: 'fa-solid fa-circle-check',
-    repo: REPOS.community,
-    includePrerelease: false,
-    desc: '来自主仓库 <b>community</b> 的正式发布（<b>不含</b> pre-release）。发布频率最低，适合对稳定性要求极高的场景。',
+    repo: REPOS.communityRelease,
+    sources: [
+      { repo: REPOS.communityRelease, include: 'stable' },
+      { repo: REPOS.community, include: 'stable' }
+    ],
+    desc: '优先显示 <b>community-release</b> 的正式版本，并兼容 <b>community</b> 中的迁移桥版本。适合对稳定性要求极高的场景。',
     descEn:
-      'Official releases from the main <b>community</b> repository (<b>excluding</b> pre-releases). Lowest release frequency &mdash; for scenarios demanding maximum stability.'
+      'Stable releases from <b>community-release</b>, plus migration bridge releases from <b>community</b>. For scenarios demanding maximum stability.'
   },
   nightly: {
     key: 'nightly',

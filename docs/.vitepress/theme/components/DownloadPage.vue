@@ -54,12 +54,17 @@
           target="_blank"
           rel="noopener"
         >{{ CONFIG.NIGHTLY.workflow }} · {{ CONFIG.NIGHTLY.branch }}</a>
-        <a v-else :href="`${channel.repo.url}/releases`" target="_blank" rel="noopener">{{ channel.repo.name }}</a>
-        <br v-if="channel.installerFallbackRepo" />
-        <span v-if="channel.installerFallbackRepo" class="channel-desc-extra">
+        <template v-else>
+          <template v-for="(source, sourceIndex) in channelSources" :key="source.repo.key">
+            <a :href="`${source.repo.url}/releases`" target="_blank" rel="noopener">{{ source.repo.name }}</a>
+            <span v-if="sourceIndex < channelSources.length - 1"> + </span>
+          </template>
+        </template>
+        <br v-if="hasInstallerFallback" />
+        <span v-if="hasInstallerFallback" class="channel-desc-extra">
           <i class="fa-solid fa-shuffle"></i>
-          {{ t('该通道发布绿色版与安装版，安装版按相同 tag 取自主仓库。',
-                'This channel provides both portable and installer builds; installers come from the main repository under the same tag.') }}
+          {{ t('community-beta 历史版本只含绿色版，安装版按相同标签回源主仓库。',
+                'Historical community-beta releases only contain portable ZIPs; installers are resolved from the main repository under the same tag.') }}
         </span>
       </span>
     </div>
@@ -209,8 +214,8 @@
             </span>
           </div>
           <div class="release-item-badges">
-            <span class="chip" :class="`chip--${channel.key}`">
-              <i :class="channel.icon"></i>{{ t(channel.label, channel.labelEn) }}
+            <span class="chip" :class="`chip--${badgeChannel.key}`">
+              <i :class="badgeChannel.icon"></i>{{ t(badgeChannel.label, badgeChannel.labelEn) }}
             </span>
             <span v-if="currentEntry.release.prerelease" class="chip chip--prerelease">
               <i class="fa-solid fa-bolt"></i>Pre-release
@@ -232,7 +237,7 @@
 
         <footer class="release-item-actions">
           <template v-if="currentEntry.assets.length">
-            <div v-for="g in assetGroups" :key="g.kind" class="asset-group">
+            <div v-for="g in assetGroups" :key="g.arch" class="asset-group">
               <template v-if="g.items.length">
                 <div class="asset-group-header">
                   <i :class="g.icon"></i>
@@ -251,11 +256,11 @@
                     <i class="fa-solid fa-download download-btn-icon"></i>
                     <span class="download-btn-text">
                       <span class="download-btn-title">
-                        {{ t(a.archLabel, a.archLabelEn) }}
+                        {{ t(a.kindLabel, a.kindLabelEn) }}
                         <span v-if="a.version" class="download-btn-version">v{{ a.version }}</span>
                       </span>
                       <span class="download-btn-meta">
-                        {{ t(a.kindLabel, a.kindLabelEn) }} · {{ formatSize(a.size) }}
+                        {{ formatSize(a.size) }}
                         <span v-if="a.fromMainRepo" class="download-btn-tag">
                           {{ t('主仓库', 'Main repo') }}
                         </span>
@@ -416,6 +421,10 @@ const t = (cn: string, en: string) => (isEn.value ? en : cn)
 // ---------- 状态 ----------
 const currentChannel = ref(DEFAULT_CHANNEL)
 const channel = computed<Channel>(() => CHANNELS[currentChannel.value])
+const channelSources = computed(() => channel.value.sources || [])
+const hasInstallerFallback = computed(() =>
+  channelSources.value.some((source) => !!source.installerFallbackRepo)
+)
 
 const isLoading = ref(true)
 const loadingText = ref('')
@@ -425,6 +434,9 @@ const mirrorReady = ref(false)
 const entries = ref<ReleaseEntry[]>([])
 const index = ref(0)
 const currentEntry = computed<ReleaseEntry | undefined>(() => entries.value[index.value])
+const badgeChannel = computed<Channel>(
+  () => CHANNELS[currentEntry.value?.channelKey || channel.value.key] || channel.value
+)
 
 const nightlyRun = ref<WorkflowRun | null>(null)
 const activeProxyKey = ref(CONFIG.NIGHTLY.proxies[0].key)
@@ -439,18 +451,25 @@ const assetGroups = computed(() => {
   const assets = currentEntry.value?.assets || []
   return [
     {
-      kind: 'installer' as const,
+      arch: 'x64' as const,
       icon: 'fa-solid fa-desktop',
-      title: t('安装版', 'Installer'),
-      hint: t('自动安装并创建快捷方式，推荐日常使用', 'Installs automatically and creates shortcuts; recommended'),
-      items: assets.filter((a) => a.kind === 'installer')
+      title: 'X64',
+      hint: t('适用于 64 位 Intel / AMD 系统', 'For 64-bit Intel / AMD systems'),
+      items: assets.filter((a) => a.arch === 'x64')
     },
     {
-      kind: 'portable' as const,
-      icon: 'fa-solid fa-file-zipper',
-      title: t('绿色版', 'Portable'),
-      hint: t('解压即用，不写入系统', 'Extract and run; nothing written to the system'),
-      items: assets.filter((a) => a.kind === 'portable')
+      arch: 'arm64' as const,
+      icon: 'fa-solid fa-microchip',
+      title: 'ARM64',
+      hint: t('适用于 Windows on Arm', 'For Windows on Arm'),
+      items: assets.filter((a) => a.arch === 'arm64')
+    },
+    {
+      arch: 'x86' as const,
+      icon: 'fa-solid fa-memory',
+      title: 'X86',
+      hint: t('适用于 32 位系统', 'For 32-bit systems'),
+      items: assets.filter((a) => a.arch === 'x86')
     }
   ]
 })
@@ -497,10 +516,18 @@ async function loadChannel(key: string, force = false) {
     return
   }
 
-  const releases = await net.getReleases(ch.repo)
-  const fallbackReleases = ch.installerFallbackRepo ? await net.getReleases(ch.installerFallbackRepo) : null
+  const sourceResults = await Promise.all(
+    (ch.sources || []).map(async (source) => {
+      const releases = await net.getReleases(source.repo)
+      const fallbackReleases = source.installerFallbackRepo
+        ? await net.getReleases(source.installerFallbackRepo)
+        : null
+      return { source, releases, fallbackReleases }
+    })
+  )
+  const loadedEntries = buildReleaseEntries(sourceResults)
 
-  if (!releases.length) {
+  if (!loadedEntries.length) {
     isLoading.value = false
     errorText.value = t(
       `未能获取 ${ch.label} 的发布信息，请稍后重试或直接前往 GitHub。`,
@@ -509,7 +536,7 @@ async function loadChannel(key: string, force = false) {
     return
   }
 
-  entries.value = buildReleaseEntries(releases, ch, fallbackReleases)
+  entries.value = loadedEntries
   index.value = 0
   isLoading.value = false
 }

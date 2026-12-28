@@ -35,9 +35,9 @@ Visit the [Download Center](/en/download) to choose your preferred version. The 
 
 | Channel | Description | Use Case |
 | --- | --- | --- |
-| **Beta (Recommended)** | Fastest updates, most timely fixes, passes CI auto-build and basic verification | Best for daily use |
-| **Preview** | Pre-release builds without pre-release tags, more stable than Beta | For those who want early access with more stability |
-| **Release** | Lowest release frequency, fully tested | For production environments with high stability requirements |
+| **Beta (Recommended)** | Testing and pre-release builds from `community-release`, plus historical `community-beta` releases | Best for daily use |
+| **Preview** | Preview-channel builds from `community-release` | For early validation of upcoming changes |
+| **Release** | Stable releases from `community-release`, plus migration bridge releases from `community` | For production environments with high stability requirements |
 | **Nightly** | Untested debug builds, built directly from the latest net10 branch code | **For testing only, never use in actual classrooms** |
 
 > Nightly builds require reading a risk disclaimer and checking a confirmation box before downloading. Updating to the next Nightly version requires manual download and replacement; auto-update is not supported.

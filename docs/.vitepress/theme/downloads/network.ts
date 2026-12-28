@@ -147,7 +147,8 @@ export function toMirrorUrl(url: string): string {
 }
 
 /** 构造智教联盟下载地址（按资源所属仓库分目录） */
-export function toSmartTeachUrl(url: string, repo: Repo): string {
+export function toSmartTeachUrl(url: string, repo: Repo): string | null {
+  if (!repo.mirrorPath) return null
   const fileName = url.split('/').pop()
   return `${CONFIG.SMART_TEACH_DOMAIN}${repo.mirrorPath}/${fileName}`
 }
@@ -155,7 +156,9 @@ export function toSmartTeachUrl(url: string, repo: Repo): string {
 /** 检查智教联盟上是否存在该文件 */
 async function smartTeachHasFile(url: string, repo: Repo): Promise<boolean> {
   try {
-    const res = await timeoutFetch(toSmartTeachUrl(url, repo), { method: 'HEAD' })
+    const mirrorUrl = toSmartTeachUrl(url, repo)
+    if (!mirrorUrl) return false
+    const res = await timeoutFetch(mirrorUrl, { method: 'HEAD' })
     return res.status === 200 || res.status === 302 || res.status === 403
   } catch {
     return false
@@ -168,15 +171,19 @@ async function smartTeachHasFile(url: string, repo: Repo): Promise<boolean> {
  * exe：GitHub 加速
  */
 export async function resolveDownloadUrl(originalUrl: string, repo: Repo): Promise<string> {
-  if (/\.zip$/i.test(originalUrl) && state.smartTeachAvailable) {
-    if (await smartTeachHasFile(originalUrl, repo)) return toSmartTeachUrl(originalUrl, repo)
+  if (/\.zip$/i.test(originalUrl) && state.smartTeachAvailable && repo.mirrorPath) {
+    const mirrorUrl = toSmartTeachUrl(originalUrl, repo)
+    if (mirrorUrl && (await smartTeachHasFile(originalUrl, repo))) return mirrorUrl
   }
   return toMirrorUrl(originalUrl)
 }
 
 /** 预览用地址（渲染时使用，不做网络校验） */
 export function previewDownloadUrl(originalUrl: string, repo: Repo): string {
-  if (/\.zip$/i.test(originalUrl) && state.smartTeachAvailable) return toSmartTeachUrl(originalUrl, repo)
+  if (/\.zip$/i.test(originalUrl) && state.smartTeachAvailable && repo.mirrorPath) {
+    const mirrorUrl = toSmartTeachUrl(originalUrl, repo)
+    if (mirrorUrl) return mirrorUrl
+  }
   return toMirrorUrl(originalUrl)
 }
 

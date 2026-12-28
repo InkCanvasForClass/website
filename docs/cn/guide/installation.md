@@ -35,9 +35,9 @@ ICC-CE 运行在 .NET 10 上，**不是** .NET Framework。安装版会在需要
 
 | 通道 | 说明 | 适用场景 |
 | --- | --- | --- |
-| **Beta（推荐）** | 更新最快、修复最及时，经过 CI 自动构建和基本验证 | 日常使用首选 |
-| **Preview** | 不含 pre-release 标记的版本，比 Beta 更收敛 | 想尝鲜又偏好稳定 |
-| **正式版（Release）** | 发布频率最低，经过完整测试 | 对稳定性要求极高的正式环境 |
+| **Beta（推荐）** | `community-release` 的测试与预发布构建，并保留 `community-beta` 历史版本 | 日常使用首选 |
+| **Preview** | `community-release` 中标记为 Preview 的预览构建 | 想提前验证新改动 |
+| **正式版（Release）** | `community-release` 正式版，并兼容 `community` 中的迁移桥版本 | 对稳定性要求极高的正式环境 |
 | **Nightly** | 未经测试的 Debug 产物，直接由 net10 分支最新代码构建 | **仅用于测试，绝对不可用于正式课堂** |
 
 > Nightly 构建在下载前需要阅读风险说明并勾选确认，且更新到下一个 Nightly 版本需要手动下载替换，不会自动更新。
